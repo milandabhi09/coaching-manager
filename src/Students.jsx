@@ -1,0 +1,96 @@
+import { useEffect, useState } from "react";
+
+const API = "http://localhost:5000/students";
+
+async function request(url, method, body) {
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${localStorage.getItem("token")}`,
+      },
+      body: body && JSON.stringify(body),
+    });
+    if (res.status === 401) {
+      localStorage.removeItem("token");
+      window.location.reload();
+      return;
+    }
+    if (!res.ok) throw new Error();
+    return res;
+  } catch {
+    alert("Request fail hui, server check karo");
+  }
+}
+
+export default function Students() {
+  const [name, setName] = useState("");
+  const [fee, setFee] = useState("");
+  const [students, setStudents] = useState([]);
+
+  useEffect(() => {
+    request(API, "GET")
+      .then((res) => res && res.json())
+      .then((data) => data && setStudents(data));
+  }, []);
+
+  async function addStudent(e) {
+    e.preventDefault();
+    if (!name.trim() || Number(fee) <= 0) return;
+    const res = await request(API, "POST", { name: name.trim(), fee });
+    if (!res) return;
+    const student = await res.json();
+    setStudents((old) => [...old, student]);
+    setName("");
+    setFee("");
+  }
+
+  async function toggle(student, key) {
+    const res = await request(`${API}/${student.id}`, "PATCH", {
+      [key]: !student[key],
+    });
+    if (!res) return;
+    const updated = await res.json();
+    setStudents((old) => old.map((s) => (s.id === updated.id ? updated : s)));
+  }
+
+  async function deleteStudent(id) {
+    const res = await request(`${API}/${id}`, "DELETE");
+    if (!res) return;
+    setStudents((old) => old.filter((s) => s.id !== id));
+  }
+
+  const presentCount = students.filter((s) => s.present).length;
+  const pending = students
+    .filter((s) => !s.paid)
+    .reduce((total, s) => total + s.fee, 0);
+
+  return (
+    <div>
+      <h2>Students ({students.length}) - Present: {presentCount}</h2>
+      <h3>Pending fees: ₹{pending}</h3>
+      <form onSubmit={addStudent}>
+        <input placeholder="Student name" value={name}
+          onChange={(e) => setName(e.target.value)} />
+        <input type="number" placeholder="Fees" value={fee}
+          onChange={(e) => setFee(e.target.value)} />
+        <button>Add</button>
+      </form>
+      <ul>
+        {students.map((s) => (
+          <li key={s.id}>
+            {s.name} - ₹{s.fee}{" "}
+            <button onClick={() => toggle(s, "present")}>
+              {s.present ? "Present" : "Absent"}
+            </button>{" "}
+            <button onClick={() => toggle(s, "paid")}>
+              {s.paid ? "Paid" : "Pending"}
+            </button>{" "}
+            <button onClick={() => deleteStudent(s.id)}>Delete</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
