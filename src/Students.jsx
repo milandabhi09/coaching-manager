@@ -29,6 +29,7 @@ export default function Students() {
   const [fee, setFee] = useState("");
   const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [students, setStudents] = useState([]);
+  const month = date.slice(0, 7);
 
   useEffect(() => {
     request(API, "GET")
@@ -62,15 +63,15 @@ export default function Students() {
 
   const presentCount = students.filter((s) => s.presentDates.includes(date)).length;
   const pending = students
-    .filter((s) => !s.paid)
+    .filter((s) => !s.paidMonths.includes(month))
     .reduce((total, s) => total + s.fee, 0);
 
   return (
     <div>
       <h2>Students ({students.length}) - Present: {presentCount}</h2>
-      <h3>Pending fees: ₹{pending}</h3>
+      <h3>Pending fees ({month}): ₹{pending}</h3>
       <p>
-        Attendance date:{" "}
+        Date:{" "}
         <input type="date" value={date}
           onChange={(e) => e.target.value && setDate(e.target.value)} />
       </p>
@@ -84,14 +85,15 @@ export default function Students() {
       <ul>
         {students.map((s) => {
           const present = s.presentDates.includes(date);
+          const paid = s.paidMonths.includes(month);
           return (
             <li key={s.id}>
               {s.name} - ₹{s.fee}{" "}
               <button onClick={() => update(s.id, { date, present: !present })}>
                 {present ? "Present" : "Absent"}
               </button>{" "}
-              <button onClick={() => update(s.id, { paid: !s.paid })}>
-                {s.paid ? "Paid" : "Pending"}
+              <button onClick={() => update(s.id, { month, paid: !paid })}>
+                {paid ? "Paid" : "Pending"}
               </button>{" "}
               <button onClick={() => deleteStudent(s.id)}>Delete</button>
             </li>
