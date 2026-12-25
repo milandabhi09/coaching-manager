@@ -27,6 +27,7 @@ async function request(url, method, body) {
 export default function Students() {
   const [name, setName] = useState("");
   const [fee, setFee] = useState("");
+  const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [students, setStudents] = useState([]);
 
   useEffect(() => {
@@ -46,10 +47,8 @@ export default function Students() {
     setFee("");
   }
 
-  async function toggle(student, key) {
-    const res = await request(`${API}/${student.id}`, "PATCH", {
-      [key]: !student[key],
-    });
+  async function update(id, body) {
+    const res = await request(`${API}/${id}`, "PATCH", body);
     if (!res) return;
     const updated = await res.json();
     setStudents((old) => old.map((s) => (s.id === updated.id ? updated : s)));
@@ -61,7 +60,7 @@ export default function Students() {
     setStudents((old) => old.filter((s) => s.id !== id));
   }
 
-  const presentCount = students.filter((s) => s.present).length;
+  const presentCount = students.filter((s) => s.presentDates.includes(date)).length;
   const pending = students
     .filter((s) => !s.paid)
     .reduce((total, s) => total + s.fee, 0);
@@ -70,6 +69,11 @@ export default function Students() {
     <div>
       <h2>Students ({students.length}) - Present: {presentCount}</h2>
       <h3>Pending fees: ₹{pending}</h3>
+      <p>
+        Attendance date:{" "}
+        <input type="date" value={date}
+          onChange={(e) => e.target.value && setDate(e.target.value)} />
+      </p>
       <form onSubmit={addStudent}>
         <input placeholder="Student name" value={name}
           onChange={(e) => setName(e.target.value)} />
@@ -78,18 +82,21 @@ export default function Students() {
         <button>Add</button>
       </form>
       <ul>
-        {students.map((s) => (
-          <li key={s.id}>
-            {s.name} - ₹{s.fee}{" "}
-            <button onClick={() => toggle(s, "present")}>
-              {s.present ? "Present" : "Absent"}
-            </button>{" "}
-            <button onClick={() => toggle(s, "paid")}>
-              {s.paid ? "Paid" : "Pending"}
-            </button>{" "}
-            <button onClick={() => deleteStudent(s.id)}>Delete</button>
-          </li>
-        ))}
+        {students.map((s) => {
+          const present = s.presentDates.includes(date);
+          return (
+            <li key={s.id}>
+              {s.name} - ₹{s.fee}{" "}
+              <button onClick={() => update(s.id, { date, present: !present })}>
+                {present ? "Present" : "Absent"}
+              </button>{" "}
+              <button onClick={() => update(s.id, { paid: !s.paid })}>
+                {s.paid ? "Paid" : "Pending"}
+              </button>{" "}
+              <button onClick={() => deleteStudent(s.id)}>Delete</button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
