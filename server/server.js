@@ -20,7 +20,7 @@ const Student = mongoose.model("Student", new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     fee: { type: Number, required: true, min: 1 },
     presentDates: { type: [String], default: [] },
-    paid: { type: Boolean, default: false },
+    paidMonths: { type: [String], default: [] },
   },
   { toJSON: { virtuals: true } }
 ));
@@ -73,15 +73,18 @@ app.post("/students", auth, async (req, res) => {
 });
 
 app.patch("/students/:id", auth, async (req, res) => {
-  const { date, present, paid } = req.body;
-  const changes = {};
-  if (typeof paid === "boolean") changes.paid = paid;
+  const { date, present, month, paid } = req.body;
+  const add = {};
+  const remove = {};
   if (/^\d{4}-\d{2}-\d{2}$/.test(date) && typeof present === "boolean") {
-    changes[present ? "$addToSet" : "$pull"] = { presentDates: date };
+    (present ? add : remove).presentDates = date;
+  }
+  if (/^\d{4}-\d{2}$/.test(month) && typeof paid === "boolean") {
+    (paid ? add : remove).paidMonths = month;
   }
   const student = await Student.findOneAndUpdate(
     { _id: req.params.id, teacher: req.userId },
-    changes,
+    { $addToSet: add, $pull: remove },
     { returnDocument: "after" }
   );
   if (!student) return res.status(404).json({ error: "Student nahi mila" });
